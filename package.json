@@ -1,0 +1,22 @@
+{
+  "name": "claudebot-minecraft",
+  "version": "1.0.0",
+  "description": "A Minecraft Java 26.1 helper bot (Mineflayer): understands normal sentences, builds huge structures (castle, Masjid al-Haram...), enchants, brews potions, travels to real places of your world, digs, fights.",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "scan-places": "node scan-places.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "mineflayer": "^4.39.0",
+    "mineflayer-pathfinder": "^2.4.5",
+    "vec3": "^0.1.10"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

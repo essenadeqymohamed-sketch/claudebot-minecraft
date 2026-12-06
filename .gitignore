@@ -1,0 +1,14 @@
+# installed packages (people run "npm install")
+node_modules/
+
+# private: your settings, world data, memory, logs
+config.json
+places.json
+places-progress.json
+memory.json
+*.log
+CLAUDE.md
+.claude/
+
+# Mojang's server.jar (not allowed to be shared) and the generated world
+seedmap/
