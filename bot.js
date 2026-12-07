@@ -76,7 +76,7 @@ function cmdWait (text, ms = 20000) {
     if (!bot) return resolve('no bot')
     const t = setTimeout(() => { replyWaiter = null; resolve('timeout') }, ms)
     replyWaiter = m => { clearTimeout(t); replyWaiter = null; resolve(m) }
-    bot.chat('/' + text)
+    try { bot.chat('/' + text) } catch (e) { clearTimeout(t); replyWaiter = null; resolve('not connected') }
   })
 }
 function cmdNow (text) {
@@ -130,6 +130,9 @@ const potions = makePotions({ getBot: () => bot, say, cmd, playerEntity })
 const mecca = require('./mecca')({ say })
 let meccaBuilding = false
 let meccaAbort = false
+const cityMaker = require('./city')({ say })
+let cityBuilding = false
+let cityAbort = false
 const enchanter = makeEnchanter({ getBot: () => bot, say, cmd, playerEntity, nearOwner: u => nearOwner(u) })
 
 // Direction the player is looking, as a straight line (x or z)
@@ -553,6 +556,7 @@ const jokes = [
 
 const helpLines = [
   'Just talk to me normally! Examples: "build a huge castle", "find diamonds", "take me to a village", "protect me".',
+  'CITY: city (random) or city 42 = a whole 2000x2000 city in front of you, 100+ different ones. "city info 42" tells what it is.',
   'BUILD: castle, mansion, bridge, wall, farm, arena, lighthouse, tree, skyscraper, house, tower, pyramid, pool, flatten (add small/big/huge or a number)',
   'TRAVEL: let us travel anywhere, take me to a warden city, nearest village, take me to a nether fortress, end city, what places do you know',
   'FIND: find <diamonds/iron/wood...>, collect <n> <thing>, take me there, cave, where is <village/temple/desert...>, go to <place>',
@@ -621,7 +625,7 @@ async function handle (user, c, args) {
       break
     }
     case 'tp': cmd(`tp ${NAME} ${user}`); break
-    case 'stop': stopAll(); meccaAbort = true; say('Stopped everything.'); break
+    case 'stop': stopAll(); meccaAbort = true; cityAbort = true; say('Stopped everything.'); break
     case 'fly': {
       const h = num(args[0], 10, 100)
       bot.creative.startFlying()
@@ -822,6 +826,38 @@ async function handle (user, c, args) {
         say(e.message === 'aborted' ? 'Building stopped.' : 'Building failed: ' + e.message)
       }
       meccaBuilding = false
+      break
+    }
+    case 'city': case 'town': {
+      if (args[0] === 'info') {
+        const n = Math.max(1, Math.floor(Number(args[1])) || 1)
+        const c = cityMaker.generate(n, 0, 0, 64, 'north')
+        say(`City #${n} is "${c.name}": ${c.theme} style, landmark: ${c.landmark}, ${c.blocks} city blocks${c.canals ? ', ' + c.canals + ' canal(s)' : ''}.`)
+        break
+      }
+      if (cityBuilding) { say('I am already building a city! Say "stop" to cancel.'); break }
+      const o = playerEntity(user) || bot.entity
+      if (!String(bot.game.dimension).includes('overworld')) { say('Cities only work in the overworld.'); break }
+      const Y = Math.floor(o.position.y)
+      if (Y < -40 || Y > 200) { say('Stand somewhere between y -40 and y 200 so the towers fit, then ask again.'); break }
+      const worldDir = cityMaker.findWorld(process.env.BOT_WORLD || CONFIG.world)
+      if (!worldDir) { say('I could not find your world folder. Put "world": "C:\\\\path\\\\to\\\\saves\\\\YourWorld" in config.json.'); break }
+      const n = Number(args[0]) >= 1 ? Math.floor(Number(args[0])) : 1 + Math.floor(Math.random() * 100)
+      cityBuilding = true
+      cityAbort = false
+      const d = facing(user)
+      say(`Building city #${n} (2000 x 2000 blocks) in front of you. This takes a while and the game may lag a bit. Say "stop" to cancel.`)
+      try {
+        const r = await cityMaker.build({ num: n, pos: o.position, d, run: c => cmdWait(c, 60000), isAborted: () => cityAbort, user, worldDir, botName: NAME, gameMode: bot.game.gameMode })
+        const [gx, gz] = r.city.gate, [cx, cz] = r.city.center
+        cmd(`tp ${user} ${gx + 0.5} ${r.Y} ${gz + 0.5} facing ${cx} ${r.Y + 20} ${cz}`)
+        say(`Welcome to ${r.city.name} (city #${n})! Built in ${r.minutes} min. Walk straight ahead to reach the ${r.city.landmark}.`)
+        if (r.errors) console.log(`>> city finished with ${r.errors} errors`)
+      } catch (e) {
+        say(e.message === 'aborted' ? 'City building stopped.' : 'City failed: ' + e.message)
+        console.log('>> city error:', e.stack)
+      }
+      cityBuilding = false
       break
     }
     case 'castle': case 'mansion': case 'bridge': case 'wall': case 'farm': case 'arena':

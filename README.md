@@ -9,6 +9,7 @@ A bot for **Minecraft Java Edition 26.1** (built on [Mineflayer](https://github.
 | Area | Examples |
 |---|---|
 | **Talk normally** | It understands key words, typos and several commands in one sentence: "make it night and spawn 3 creepers" |
+| **Whole cities** | `city` or `city 42`: a 2000×2000 city in front of you. Every number is a different city (name, theme, streets, canals, districts, landmark): skyscrapers, apartments, furnished houses, parks, markets, stadiums, cathedrals... `city info 42` describes one. A progress bar shows at the top of the screen; `progress.ps1` shows one in PowerShell |
 | **Huge builds** | Al-Masjid al-Haram (≈250×250 + clock tower), castle, mansion, bridge, great wall, farm, arena, lighthouse, giant tree, skyscraper, house, tower, pyramid, pool, flatten — add *small / big / huge* or a number |
 | **Enchanting expert** | All 43 enchantments: "maxed sword", "maxed armor", "everything maxed", "op bow", "pickaxe with silk touch", "sword without knockback", "enchant what I'm holding maxed", "book with mending", "what does mending do" |
 | **Potion expert** | All 40 effects + brewing: "strength potion", "splash healing", "64 arrows of slowness", "god potion", "make me invisible", "heal me", "how do I brew strength", "brewing kit" |
@@ -57,6 +58,7 @@ Type **help** in the game chat to see the full list.
 
 **Tips**
 - Hide the gray `[ClaudeBot: …]` lines: type `/gamerule log`, press **Tab**, add ` false`, Enter.
+- "city" clears a 2000×2000 area starting 20 blocks in front of you (takes ~20 min) — don't face your base!
 - "build al masjid al haram" clears a ~250×250 area about 150 blocks in front of you — don't face your house!
 - Say **stop** to stop anything (also a big build).
 

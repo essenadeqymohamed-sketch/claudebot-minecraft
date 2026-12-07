@@ -59,6 +59,7 @@ const INTENTS = [
   { words: ['day', 'daytime', 'morning', 'sunrise', 'noon'], make: () => 'day' },
   // builds
   { words: ['mecca', 'makkah', 'haram', 'kaaba', 'kaba', 'kabah', 'masjid', 'mosque', 'harem'], make: () => 'mecca' },
+  { words: ['city', 'cities', 'town', 'metropolis', 'capital'], when: p => !TRAVEL.test(p) && !/\b(warden|ancient|end|nearest|where)\b/.test(p), make: c => 'city' + (c.num ? ' ' + c.num : '') },
   { words: ['castle', 'fort', 'kingdom', 'citadel'], make: c => sized('castle', c) },
   { words: ['mansion', 'villa', 'palace', 'manor'], make: c => sized('mansion', c) },
   { words: ['skyscraper', 'highrise', 'building', 'apartment', 'apartments', 'hotel'], make: c => sized('skyscraper', c) },
