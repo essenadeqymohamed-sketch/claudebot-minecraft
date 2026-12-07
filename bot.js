@@ -556,7 +556,7 @@ const jokes = [
 
 const helpLines = [
   'Just talk to me normally! Examples: "build a huge castle", "find diamonds", "take me to a village", "protect me".',
-  'CITY: city (random) or city 42 = a whole 2000x2000 city in front of you, 100+ different ones. "city info 42" tells what it is.',
+  'CITY: city (random) or city 42 = a whole 2000x2000 city in front of you, 100+ different ones. "stop" pauses, "city continue" finishes it later. "city info 42" tells what it is.',
   'BUILD: castle, mansion, bridge, wall, farm, arena, lighthouse, tree, skyscraper, house, tower, pyramid, pool, flatten (add small/big/huge or a number)',
   'TRAVEL: let us travel anywhere, take me to a warden city, nearest village, take me to a nether fortress, end city, what places do you know',
   'FIND: find <diamonds/iron/wood...>, collect <n> <thing>, take me there, cave, where is <village/temple/desert...>, go to <place>',
@@ -835,27 +835,36 @@ async function handle (user, c, args) {
         say(`City #${n} is "${c.name}": ${c.theme} style, landmark: ${c.landmark}, ${c.blocks} city blocks${c.canals ? ', ' + c.canals + ' canal(s)' : ''}.`)
         break
       }
-      if (cityBuilding) { say('I am already building a city! Say "stop" to cancel.'); break }
+      if (cityBuilding) { say('I am already building a city! Say "stop" to pause it.'); break }
+      const progressFile = require('path').join(__dirname, 'city-progress.json')
+      let resume = null
+      if (['continue', 'resume', 'finish'].includes(args[0])) {
+        try { resume = JSON.parse(require('fs').readFileSync(progressFile, 'utf8')) } catch (e) {}
+        if (!resume) { say('There is no stopped city to continue.'); break }
+      }
       const o = playerEntity(user) || bot.entity
       if (!String(bot.game.dimension).includes('overworld')) { say('Cities only work in the overworld.'); break }
       const Y = Math.floor(o.position.y)
       if (Y < -40 || Y > 200) { say('Stand somewhere between y -40 and y 200 so the towers fit, then ask again.'); break }
       const worldDir = cityMaker.findWorld(process.env.BOT_WORLD || CONFIG.world)
       if (!worldDir) { say('I could not find your world folder. Put "world": "C:\\\\path\\\\to\\\\saves\\\\YourWorld" in config.json.'); break }
-      const n = Number(args[0]) >= 1 ? Math.floor(Number(args[0])) : 1 + Math.floor(Math.random() * 100)
+      const n = resume ? resume.num : Number(args[0]) >= 1 ? Math.floor(Number(args[0])) : 1 + Math.floor(Math.random() * 100)
       cityBuilding = true
       cityAbort = false
       const d = facing(user)
-      say(`Building city #${n} (2000 x 2000 blocks) in front of you. This takes a while and the game may lag a bit. Say "stop" to cancel.`)
+      if (!resume) say(`Building city #${n} (2000 x 2000 blocks) in front of you. This takes a while and the game may lag a bit. Say "stop" to pause, "city continue" to finish it later.`)
+      const saveState = s => { try { require('fs').writeFileSync(progressFile, JSON.stringify(s)) } catch (e) {} }
       try {
-        const r = await cityMaker.build({ num: n, pos: o.position, d, run: c => cmdWait(c, 60000), isAborted: () => cityAbort, user, worldDir, botName: NAME, gameMode: bot.game.gameMode })
+        const r = await cityMaker.build({ num: n, pos: o.position, d, run: c => cmdWait(c, 60000), isAborted: () => cityAbort, user, worldDir, botName: NAME, gameMode: bot.game.gameMode, resume, saveState })
+        try { require('fs').unlinkSync(progressFile) } catch (e) {}
         const [gx, gz] = r.city.gate, [cx, cz] = r.city.center
         cmd(`tp ${user} ${gx + 0.5} ${r.Y} ${gz + 0.5} facing ${cx} ${r.Y + 20} ${cz}`)
-        say(`Welcome to ${r.city.name} (city #${n})! Built in ${r.minutes} min. Walk straight ahead to reach the ${r.city.landmark}.`)
+        say(`Welcome to ${r.city.name} (city #${r.num})! Built in ${r.minutes} min. Walk straight ahead to reach the ${r.city.landmark}.`)
         if (r.errors) console.log(`>> city finished with ${r.errors} errors`)
       } catch (e) {
-        say(e.message === 'aborted' ? 'City building stopped.' : 'City failed: ' + e.message)
-        console.log('>> city error:', e.stack)
+        if (e.message === 'aborted') say('City paused. Say "city continue" any time to finish it (even after a restart).')
+        else if (e.message !== 'disconnected') say('City failed: ' + e.message + ' - say "city continue" to try again.')
+        console.log('>> city stopped:', e.message)
       }
       cityBuilding = false
       break

@@ -794,9 +794,15 @@ module.exports = function makeCity ({ say }) {
     return { x0: px - 20 - SIZE + 1, z0: pz - SIZE / 2, gate: 'east' }
   }
 
-  async function build ({ num, pos, d, run, isAborted, user, worldDir, botName, gameMode }) {
-    const Y = Math.floor(pos.y)
-    const { x0, z0, gate } = place(pos, d)
+  // resume = saved state from a stopped build ({num, x0, z0, Y, gate, px, pz, done: [tile numbers]})
+  // saveState(state) is called after every finished area, so "city continue" can finish it later
+  async function build ({ num, pos, d, run: run0, isAborted, user, worldDir, botName, gameMode, resume, saveState }) {
+    const st = resume || { num, Y: Math.floor(pos.y), ...place(pos, d), px: Math.floor(pos.x), pz: Math.floor(pos.z), done: [] }
+    num = st.num
+    const { x0, z0, gate, Y } = st
+    const finished = new Set(st.done)
+    // a lost connection must stop the build (not skip through all the areas)
+    const run = async c => { const r = await run0(c); if (/^(no bot|not connected)$/.test(r)) throw new Error('disconnected'); return r }
     const t0 = Date.now()
     const city = generate(num, x0, z0, Y, gate)
     if (city.out.bad.size) console.log('>> city: skipped unknown blocks:', [...city.out.bad].join(', '))
@@ -812,9 +818,11 @@ module.exports = function makeCity ({ say }) {
     }
     if (!ok) throw new Error('Minecraft did not load the city data pack (see bot.log)')
     // nearest tiles first
-    const ptx = Math.floor(pos.x / TILE), ptz = Math.floor(pos.z / TILE)
+    const ptx = Math.floor(st.px / TILE), ptz = Math.floor(st.pz / TILE)
     tiles.sort((a, b) => Math.hypot(a.tx - ptx, a.tz - ptz) - Math.hypot(b.tx - ptx, b.tz - ptz))
-    let done = 0, lastPct = 0, errors = 0
+    let done = finished.size, lastPct = 0, errors = 0
+    if (saveState) saveState(st)
+    if (done) say(`Continuing ${city.name}: ${done} of ${tiles.length} areas were already done.`)
     // live progress bar at the top of the owner's screen
     const bar = 'claudecity:progress'
     const barName = p => JSON.stringify({ text: `Building ${city.name} (city #${num}): ${p}%  -  ${done}/${tiles.length} areas`, color: 'gold' })
@@ -829,6 +837,7 @@ module.exports = function makeCity ({ say }) {
     try {
       for (const t of tiles) {
         if (isAborted()) throw new Error('aborted')
+        if (finished.has(t.ti)) continue
         const ax = t.tx * TILE, az = t.tz * TILE
         // 1-chunk border too: edge blocks (fences, leaves, panes) look at their neighbors
         const area = `${ax - 16} ${az - 16} ${ax + TILE + 15} ${az + TILE + 15}`
@@ -850,18 +859,22 @@ module.exports = function makeCity ({ say }) {
           }
         } finally { await run(`forceload remove ${area}`) }
         done++
+        st.done.push(t.ti)
+        if (saveState) saveState(st)
         const pct = Math.floor(done * 100 / tiles.length)
         await run(`bossbar set ${bar} value ${done}`)
         await run(`bossbar set ${bar} name ${barName(pct)}`)
         if (pct >= lastPct + 25) { lastPct = pct - pct % 25; say(`${city.name}: ${lastPct}% built (${done}/${tiles.length} areas)`) }
       }
     } finally {
-      await run(`bossbar remove ${bar}`)
-      await run(`gamemode ${gameMode || 'creative'} ${botName}`)
-      await run(`tp ${botName} ${user}`)
+      try {
+        await run(`bossbar remove ${bar}`)
+        await run(`gamemode ${gameMode || 'creative'} ${botName}`)
+        await run(`tp ${botName} ${user}`)
+      } catch (e) {} // already disconnected
     }
     await run('kill @e[type=item]')
-    return { city, tiles: tiles.length, minutes: Math.round((Date.now() - t0) / 60000), errors, Y }
+    return { city, num, tiles: tiles.length, minutes: Math.round((Date.now() - t0) / 60000), errors, Y }
   }
 
   return { build, generate, findWorld, cityName, place, THEMES }
