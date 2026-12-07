@@ -5,7 +5,7 @@ param([string]$which = '')
 $log = if ($which -eq 'test') { 'F:\mc-bot\test-bot.log' } else { 'F:\mc-bot\bot.log' }
 $max = 0; $done = 0; $city = 'city'; $start = $null
 Write-Host "Watching $log ... (Ctrl+C to close this window, the build keeps going)" -ForegroundColor Cyan
-Get-Content $log -Wait -Tail 400 | ForEach-Object {
+Get-Content $log -Wait | ForEach-Object {
   $line = $_
   if ($line -match 'city (\d+) generated in .*?(\d+) tiles') { $city = "city #$($Matches[1])"; $max = [int]$Matches[2]; $done = 0; $start = Get-Date }
   elseif ($line -match 'maximum to (\d+)') { $max = [int]$Matches[1] }
